@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FINTRACK — Plataforma de Inteligencia y Gestión Financiera</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="/js/api.js" defer></script>
+  <script src="/js/charts.js" defer></script>
+  <script src="/js/app.js" defer></script>
+</head>
+<body>
+  <!-- Pantalla de Login / Registro -->
+  <div id="auth-view" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-row">
+        <div class="brand-logo">FT</div>
+        <div>
+          <h1>FINTRACK</h1>
+          <p class="muted">Inteligencia y Gestión Financiera</p>
+        </div>
+      </div>
+
+      <div class="tabs-row">
+        <button type="button" class="tab-btn active" data-auth-tab="login">Iniciar Sesión</button>
+        <button type="button" class="tab-btn" data-auth-tab="register">Crear Cuenta</button>
+      </div>
+
+      <form id="login-form" class="form-stack">
+        <label><span>Usuario</span><input type="text" id="login-username" value="demo" required /></label>
+        <label><span>Contraseña</span><input type="password" id="login-password" value="FintrackDemo!2026" required /></label>
+        <div id="auth-error" class="error-box hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full">Entrar a FINTRACK</button>
+      </form>
+
+      <form id="register-form" class="form-stack hidden">
+        <label><span>Nombre completo</span><input type="text" id="reg-fullname" placeholder="Ej: Camilo Herrera" required /></label>
+        <div class="two-col-mini">
+          <label><span>Usuario</span><input type="text" id="reg-username" required /></label>
+          <label><span>Moneda</span>
+            <select id="reg-currency">
+              <option value="COP" selected>COP ($)</option>
+              <option value="USD">USD (US$)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="MXN">MXN (MX$)</option>
+              <option value="PEN">PEN (S/)</option>
+            </select>
+          </label>
+        </div>
+        <label><span>Correo electrónico</span><input type="email" id="reg-email" required /></label>
+        <label><span>Contraseña (mín. 8 caracteres)</span><input type="password" id="reg-password" minlength="8" required /></label>
+        <label><span>Tipo de perfil</span>
+          <select id="reg-profile-type">
+            <option value="entrepreneur">Emprendedor</option>
+            <option value="sme">Pequeña Empresa (PYME)</option>
+            <option value="personal">Persona Natural</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Registrarme</button>
+      </form>
+
+      <div class="demo-bar">
+        <span class="muted">Perfiles demo (moneda COP):</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn" data-user="demo" data-pass="FintrackDemo!2026">PYME Demo</button>
+          <button type="button" class="pill-btn" data-user="personal" data-pass="FintrackUser!2026">Personal</button>
+          <button type="button" class="pill-btn" data-user="analyst" data-pass="FintrackAnalyst!2026">Analista (RO)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Aplicación Principal -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand-row compact">
+        <div class="brand-logo sm">FT</div>
+        <div>
+          <strong>FINTRACK</strong>
+          <div id="sidebar-biz" class="muted xs">Gestión Financiera</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="dashboard">Dashboard</button>
+        <button class="nav-item" data-view="accounts">Cuentas y Saldos</button>
+        <button class="nav-item" data-view="transactions">Transacciones</button>
+        <button class="nav-item" data-view="budgets">Presupuestos</button>
+        <button class="nav-item" data-view="cashflow">Flujo de Caja &amp; Deudas</button>
+        <button class="nav-item" data-view="analytics">Inteligencia Financiera</button>
+        <button class="nav-item" data-view="assistant">Asistente Financiero IA</button>
+        <button class="nav-item" data-view="profile">Perfil y Moneda</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/api/docs" target="_blank" class="btn btn-ghost btn-full">API OpenAPI Docs</a>
+        <div class="profile-chip">
+          <strong id="chip-user">—</strong>
+          <div id="chip-meta" class="muted xs">—</div>
+        </div>
+        <button id="logout-btn" class="btn btn-danger-outline btn-full">Cerrar Sesión</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="view-title">Dashboard Financiero</h2>
+          <p id="view-subtitle" class="muted">Resumen exacto con aritmética Decimal</p>
+        </div>
+        <div class="topbar-actions">
+          <button id="export-excel-btn" class="btn btn-secondary">Exportar Excel (.xlsx)</button>
+          <button id="export-pdf-btn" class="btn btn-primary">Exportar PDF (.pdf)</button>
+          <button id="refresh-btn" class="btn btn-ghost">Actualizar</button>
+        </div>
+      </header>
+
+      <div id="toast-container" class="toast-container"></div>
+
+      <!-- 1. DASHBOARD -->
+      <section id="view-dashboard" class="view-section active">
+        <div id="dashboard-alerts-banner"></div>
+        <div class="kpi-grid">
+          <div class="kpi-card accent-navy">
+            <span class="kpi-label">Saldo Total Consolidado</span>
+            <strong id="kpi-balance" class="kpi-value">—</strong>
+            <span class="kpi-meta" id="kpi-currency-meta">Precisión Decimal exacta</span>
+          </div>
+          <div class="kpi-card accent-green">
+            <span class="kpi-label">Ingresos del Mes</span>
+            <strong id="kpi-income" class="kpi-value">—</strong>
+            <span class="kpi-meta" id="kpi-income-delta">—</span>
+          </div>
+          <div class="kpi-card accent-red">
+            <span class="kpi-label">Gastos del Mes</span>
+            <strong id="kpi-expenses" class="kpi-value">—</strong>
+            <span class="kpi-meta" id="kpi-expenses-delta">—</span>
+          </div>
+          <div class="kpi-card accent-blue">
+            <span class="kpi-label">Ahorro Neto</span>
+            <strong id="kpi-savings" class="kpi-value">—</strong>
+            <span class="kpi-meta" id="kpi-savings-rate">—</span>
+          </div>
+          <div class="kpi-card accent-amber">
+            <span class="kpi-label">Obligaciones 30 días</span>
+            <strong id="kpi-obligations" class="kpi-value">—</strong>
+            <span class="kpi-meta" id="kpi-budget-alerts">—</span>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="panel span-2">
+            <div class="panel-header">
+              <h3>Flujo de Caja Mensual y Proyección (3 meses)</h3>
+              <span class="muted">Entradas, salidas y saldo acumulado</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-cashflow"></canvas></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Categorías de Mayor Consumo</h3>
+              <span class="muted">Periodo actual</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-categories"></canvas></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Evolución del Saldo Acumulado</h3>
+              <span class="muted">Histórico + proyección estimada</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-cumulative"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. CUENTAS -->
+      <section id="view-accounts" class="view-section">
+        <div class="two-col-grid">
+          <div class="panel">
+            <div class="panel-header"><h3>Nueva Cuenta</h3></div>
+            <form id="create-account-form" class="form-stack">
+              <input type="text" id="acc-name" placeholder="Nombre (ej: Bancolombia Ahorros)" required />
+              <div class="two-col-mini">
+                <select id="acc-type">
+                  <option value="bank">Cuenta Bancaria</option>
+                  <option value="cash">Efectivo</option>
+                  <option value="digital_wallet">Billetera Digital</option>
+                </select>
+                <input type="text" id="acc-institution" placeholder="Entidad (opcional)" />
+              </div>
+              <input type="number" id="acc-initial" step="0.01" value="0" placeholder="Saldo inicial" required />
+              <button type="submit" class="btn btn-primary">Crear Cuenta</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header"><h3>Ajuste Contable Auditado</h3></div>
+            <form id="adjustment-form" class="form-stack">
+              <select id="adj-account-id" required></select>
+              <input type="number" id="adj-delta" step="0.01" placeholder="Monto ajuste (+ o -)" required />
+              <input type="text" id="adj-reason" placeholder="Motivo del ajuste (obligatorio)" required />
+              <button type="submit" class="btn btn-secondary">Registrar Ajuste</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Mis Cuentas Financieras</h3>
+            <span class="muted">Verifica integridad contable contra el libro mayor</span>
+          </div>
+          <div id="accounts-grid" class="cards-grid"></div>
+        </div>
+      </section>
+
+      <!-- 3. TRANSACCIONES -->
+      <section id="view-transactions" class="view-section">
+        <div class="panel">
+          <div class="panel-header"><h3>Registrar Movimiento Financiero</h3></div>
+          <form id="create-tx-form" class="tx-form-grid">
+            <select id="tx-type">
+              <option value="expense">Gasto</option>
+              <option value="income">Ingreso</option>
+              <option value="transfer">Transferencia Interna</option>
+            </select>
+            <select id="tx-account" required></select>
+            <select id="tx-dest-account" class="hidden"></select>
+            <select id="tx-category"></select>
+            <input type="number" id="tx-amount" step="0.01" min="0.01" placeholder="Monto" required />
+            <input type="date" id="tx-date" required />
+            <input type="text" id="tx-desc" placeholder="Descripción del movimiento" required />
+            <input type="text" id="tx-tags" placeholder="Etiquetas (coma separadas)" />
+            <button type="submit" class="btn btn-primary">Guardar Transacción</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Historial de Transacciones</h3>
+            <div class="inline-bar">
+              <input type="text" id="tx-search" placeholder="Buscar descripción..." />
+              <select id="tx-filter-type">
+                <option value="">Tipo: Todos</option>
+                <option value="income">Ingresos</option>
+                <option value="expense">Gastos</option>
+                <option value="transfer">Transferencias</option>
+                <option value="adjustment">Ajustes</option>
+              </select>
+              <button id="tx-filter-btn" class="btn btn-secondary btn-sm">Filtrar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tipo</th>
+                  <th>Cuenta</th>
+                  <th>Categoría</th>
+                  <th>Descripción</th>
+                  <th>Monto</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tx-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. PRESUPUESTOS -->
+      <section id="view-budgets" class="view-section">
+        <div class="panel">
+          <div class="panel-header"><h3>Definir Presupuesto Mensual</h3></div>
+          <form id="budget-form" class="inline-bar">
+            <select id="bud-category"></select>
+            <input type="number" id="bud-limit" step="0.01" min="1" placeholder="Límite mensual" required />
+            <input type="number" id="bud-threshold" value="80" min="1" max="100" style="width:110px;" title="Umbral alerta (%)" />
+            <button type="submit" class="btn btn-primary">Guardar Límite</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Ejecución Presupuestal y Alertas</h3>
+            <span id="budgets-period-meta" class="muted"></span>
+          </div>
+          <div id="budgets-list" class="stack-list"></div>
+        </div>
+      </section>
+
+      <!-- 5. FLUJO DE CAJA & OBLIGACIONES -->
+      <section id="view-cashflow" class="view-section">
+        <div class="panel">
+          <div class="panel-header"><h3>Flujo de Caja Mensual Consolidado</h3></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Periodo</th>
+                  <th>Entradas</th>
+                  <th>Salidas</th>
+                  <th>Flujo Neto</th>
+                  <th>Saldo Acumulado</th>
+                  <th>Tasa Ahorro</th>
+                </tr>
+              </thead>
+              <tbody id="cashflow-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="panel">
+            <div class="panel-header"><h3>Nueva Obligación / Deuda</h3></div>
+            <form id="obligation-form" class="form-stack">
+              <input type="text" id="ob-title" placeholder="Concepto (ej: Crédito Vehículo)" required />
+              <div class="two-col-mini">
+                <input type="text" id="ob-creditor" placeholder="Acreedor / Banco" required />
+                <select id="ob-type">
+                  <option value="loan">Préstamo</option>
+                  <option value="credit_card">Tarjeta Crédito</option>
+                  <option value="supplier">Proveedor</option>
+                  <option value="tax">Impuesto</option>
+                  <option value="recurring">Recurrente</option>
+                </select>
+              </div>
+              <div class="two-col-mini">
+                <input type="number" id="ob-total" step="0.01" placeholder="Monto total" required />
+                <input type="number" id="ob-installment" step="0.01" placeholder="Valor cuota" required />
+              </div>
+              <div class="two-col-mini">
+                <input type="number" id="ob-count" min="1" value="12" placeholder="Total cuotas" required />
+                <input type="date" id="ob-due" required />
+              </div>
+              <button type="submit" class="btn btn-primary">Registrar Obligación</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Calendario de Pagos Próximos</h3>
+              <span id="obligations-summary-meta" class="muted"></span>
+            </div>
+            <div id="obligations-list" class="stack-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. INTELIGENCIA FINANCIERA -->
+      <section id="view-analytics" class="view-section">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h3>Proyecciones Financieras con Incertidumbre Explícita</h3>
+              <p id="proj-model-meta" class="muted"></p>
+            </div>
+          </div>
+          <div id="proj-assumptions" class="callout-info"></div>
+          <div class="table-wrap" style="margin-top:1rem;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Periodo</th>
+                  <th>Ingreso Proyectado</th>
+                  <th>Gasto Proyectado</th>
+                  <th>Flujo Neto (Banda 80%)</th>
+                  <th>Saldo Acumulado Est.</th>
+                </tr>
+              </thead>
+              <tbody id="projections-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="panel">
+            <div class="panel-header"><h3>Gastos Atípicos Detectados (Isolation Forest)</h3></div>
+            <div id="atypical-list" class="stack-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header"><h3>Categorías con Mayor Crecimiento</h3></div>
+            <div id="growth-list" class="stack-list"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Recomendaciones Basadas en Datos Históricos</h3>
+            <span id="savings-trend-meta" class="muted"></span>
+          </div>
+          <div id="recommendations-list" class="stack-list"></div>
+        </div>
+      </section>
+
+      <!-- 7. ASISTENTE FINANCIERO IA -->
+      <section id="view-assistant" class="view-section">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h3>Asistente Financiero Inteligente</h3>
+              <p class="muted">Consulta únicamente tus datos financieros reales respetando permisos y moneda configurada</p>
+            </div>
+          </div>
+
+          <div id="assistant-suggestions" class="pill-row" style="margin-bottom:1rem;"></div>
+
+          <div id="chat-messages" class="chat-box">
+            <div class="chat-msg bot">
+              Hola. Pregúntame sobre tus gastos del mes, categoría principal, capacidad de ahorro, evolución del flujo de caja, cumplimiento del presupuesto o próximos vencimientos.
+            </div>
+          </div>
+
+          <form id="assistant-form" class="inline-bar" style="margin-top:0.85rem;">
+            <input type="text" id="assistant-input" placeholder="Escribe tu pregunta financiera..." style="flex:1;" required />
+            <button type="submit" class="btn btn-primary">Preguntar</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- 8. PERFIL Y MONEDA -->
+      <section id="view-profile" class="view-section">
+        <div class="panel" style="max-width:560px;">
+          <div class="panel-header"><h3>Configuración Regional y Moneda</h3></div>
+          <form id="profile-form" class="form-stack">
+            <label><span>Nombre completo</span><input type="text" id="prof-fullname" required /></label>
+            <label><span>Nombre de empresa / emprendimiento</span><input type="text" id="prof-business" /></label>
+            <div class="two-col-mini">
+              <label><span>Moneda principal</span>
+                <select id="prof-currency">
+                  <option value="COP">COP — Peso Colombiano</option>
+                  <option value="USD">USD — Dólar EE.UU.</option>
+                  <option value="EUR">EUR — Euro</option>
+                  <option value="MXN">MXN — Peso Mexicano</option>
+                  <option value="PEN">PEN — Sol Peruano</option>
+                  <option value="BRL">BRL — Real Brasileño</option>
+                  <option value="GBP">GBP — Libra Esterlina</option>
+                </select>
+              </label>
+              <label><span>Formato regional</span><input type="text" id="prof-locale" /></label>
+            </div>
+            <button type="submit" class="btn btn-primary">Guardar Configuración</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

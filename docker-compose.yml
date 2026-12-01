@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fintrack-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fintrack}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fintrack_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-fintrack}
+    ports:
+      - "5433:5432"
+    volumes:
+      - fintrack_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fintrack} -d ${POSTGRES_DB:-fintrack}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  fintrack-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fintrack-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      FINTRACK_ENV: production
+      FINTRACK_LOG_LEVEL: INFO
+      FINTRACK_JWT_SECRET: ${FINTRACK_JWT_SECRET:-fintrack-docker-demo-secret-replace-in-production-64chars}
+      FINTRACK_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-fintrack}:${POSTGRES_PASSWORD:-fintrack_dev_pass}@postgres:5432/${POSTGRES_DB:-fintrack}
+      FINTRACK_DEFAULT_CURRENCY: COP
+      FINTRACK_DEFAULT_LOCALE: es-CO
+      FINTRACK_CORS_ORIGINS: http://localhost:8001,http://127.0.0.1:8001
+    ports:
+      - "8001:8001"
+    volumes:
+      - fintrack_receipts:/app/data/receipts
+
+volumes:
+  fintrack_pg_data:
+  fintrack_receipts:
